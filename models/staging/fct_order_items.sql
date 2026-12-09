@@ -1,0 +1,20 @@
+SELECT
+    order_item_key,
+    order_date_key,
+    customer_key,
+    restaurant_key,
+    item_key,
+    driver_key,
+    order_id,
+    order_status,
+    payment_method,
+    order_datetime,
+    quantity,
+    unit_price,
+    line_total,
+    discount_amount,
+    net_line_revenue,
+    platform_commission_amount,
+    order_tip_amount,
+    allocated_tip_amount
+FROM {{ ref('int_order_items_enriched') }}
