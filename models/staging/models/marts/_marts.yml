@@ -1,0 +1,72 @@
+version: 2
+
+models:
+  - name: fct_order_items
+    description: "Central fact table at the order line-item grain."
+    columns:
+      - name: order_item_key
+        description: "Surrogate primary key for each order line item."
+        tests:
+          - unique:
+              meta:
+                consequence: "Duplicate order_item_key values indicate a broken intermediate join or unresolved duplicate line items, which would silently double-count line_total, net_line_revenue, and platform_commission_amount in executive revenue dashboards."
+          - not_null:
+              meta:
+                consequence: "A null surrogate key breaks incremental loads and prevents BI tools from counting distinct order lines accurately."
+
+      - name: order_status
+        description: "Standardized terminal order status."
+        tests:
+          - accepted_values:
+              values: ['Delivered', 'Cancelled']
+              meta:
+                consequence: "Raw fp_orders contains mixed casing ('delivered', 'DELIVERED', 'Cancelled'). If an unstandardized or new status slips past staging, WHERE order_status = 'Delivered' filters will silently drop valid revenue or misstate cancellation rates."
+
+      - name: restaurant_key
+        description: "Foreign key to dim_restaurant."
+        tests:
+          - relationships:
+              to: ref('dim_restaurant')
+              field: restaurant_key
+              meta:
+                consequence: "Orphaned restaurant_key values cause INNER JOINs to dim_restaurant to silently drop orders, understating gross revenue and commission totals by cuisine and commission tier."
+
+      - name: customer_key
+        description: "Foreign key to dim_customer."
+        tests:
+          - relationships:
+              to: ref('dim_customer')
+              field: customer_key
+              meta:
+                consequence: "Orphaned customer_key values break customer value segmentation queries and cause total platform revenue to diverge from summed customer-tier revenue."
+
+      - name: net_line_revenue
+        description: "Line revenue after line-level discount."
+        tests:
+          - not_null:
+              meta:
+                consequence: "Null net_line_revenue values propagate into monthly revenue trends and platform_commission_amount calculations, causing financial reconciliations to under-report net sales."
+
+  - name: dim_restaurant
+    description: "SCD Type 2 restaurant dimension."
+    columns:
+      - name: restaurant_key
+        tests:
+          - unique:
+              meta:
+                consequence: "Duplicate restaurant_key rows in dim_restaurant cause a many-to-many fan-out on every join from fct_order_items, multiplying reported restaurant revenue and order counts."
+          - not_null:
+              meta:
+                consequence: "A null surrogate key makes affected restaurant versions unjoinable from the fact table."
+
+  - name: dim_driver
+    description: "Driver dimension."
+    columns:
+      - name: vehicle_type
+        tests:
+          - accepted_values:
+              values: ['Car', 'Scooter', 'Bike']
+              meta:
+                consequence: "Unexpected or unstandardized vehicle types fragment driver fulfillment and cancellation-rate comparisons across fleet categories."
+              meta:
+                consequence: "A null surrogate key makes affected restaurant versions unjoinable from the fact table."
