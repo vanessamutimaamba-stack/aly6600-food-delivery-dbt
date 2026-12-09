@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: raw_food_delivery
+    database: FINAL_MILESTONE2
+    schema: PUBLIC
+    tables:
+      - name: customers
+      - name: drivers
+      - name: menu_items
+      - name: orders
+      - name: restaurants
